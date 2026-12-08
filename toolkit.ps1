@@ -4,31 +4,55 @@
     #  Run as Administrator:   irm <link-to-this-file> | iex
     # =====================================================================
 
-    # ----- Basic applications --------------------------------------------
+    # ----- Program lists --------------------------------------------------
     #  Url    = direct download link to the installer (.exe or .msi)
     #  Args   = silent-install switches (leave '' to show the normal installer)
     #  Sha256 = file fingerprint; if set, the file is checked before it runs
     #  An app with an empty Url shows as "not ready yet".
-    $repo = 'https://raw.githubusercontent.com/Mohammed-Magamssi/TechToolKit/main/basic%20programs'
+    $repo = 'https://raw.githubusercontent.com/Mohammed-Magamssi/TechToolKit/main/apps'
+
+    # 1) Basic applications  (folder: apps/basic)
     $basicApps = @(
-        @{ Name = 'Google Chrome'; Url = "$repo/ChromeSetup.exe"
+        @{ Name = 'Google Chrome'; Url = "$repo/basic/Chrome/ChromeSetup.exe"
            Args = '/silent /install'
            Sha256 = '2cfb75f4a67cb4e321dfb0e94bfa19b0b7208cfb9fed7dfd86604bc06c12ba7f' }
-        @{ Name = 'AnyDesk';       Url = "$repo/AnyDesk.exe"
+        @{ Name = 'AnyDesk';       Url = "$repo/basic/AnyDesk/AnyDesk.exe"
            Args = '--install "C:\Program Files (x86)\AnyDesk" --start-with-win --create-shortcuts --create-desktop-icon --silent'
            Sha256 = 'd491cba96d705dc81d5fdf190d83c1b7409337e12c81a611339b5a0276b14528' }
-        @{ Name = 'VLC';           Url = "$repo/vlc-3.0.24-win64.exe"
+        @{ Name = 'VLC';           Url = "$repo/basic/VLC/vlc-3.0.24-win64.exe"
            Args = '/L=1033 /S'
            Sha256 = 'd711e1e1fe52052748c39080c7dce63f6b7e4c315efedf1774a3f1957b782ff3' }
-        @{ Name = 'WinRAR';        Url = "$repo/winrar-x64-600.exe"
+        @{ Name = 'WinRAR';        Url = "$repo/basic/WinRAR/winrar-x64-600.exe"
            Args = '/S'
            Sha256 = '702676c3e5471ffb649daf7306b89c8a87936aba3654e262789fc1d3b6653afd' }
-        @{ Name = 'Zoom';          Url = "$repo/ZoomInstaller.exe"
+        @{ Name = 'Zoom';          Url = "$repo/basic/Zoom/ZoomInstaller.exe"
            Args = '/silent'
            Sha256 = '02a6d6c34b332fedbcd0efad99d36e7c5570932bfaff575f95443f38cbdb31d8' }
-        @{ Name = 'PDF Reader';    Url = "$repo/Reader_en_install.exe"
+        @{ Name = 'PDF Reader';    Url = "$repo/basic/PDF-Reader/Reader_en_install.exe"
            Args = ''   # Adobe's small online installer has no reliable silent mode
            Sha256 = 'd5d81c218bccee321094b404826470e356680a27364f0d9e4d854bdc747e6577' }
+    )
+
+    # 2) Advanced applications  (folder: apps/advanced)
+    $advancedApps = @(
+        @{ Name = 'WhatsApp';      Url = ''; Args = ''; Sha256 = '' }
+        @{ Name = 'SignAndVerify'; Url = ''; Args = ''; Sha256 = '' }
+    )
+
+    # 3) Driver support tools  (folder: apps/drivers)
+    $driverApps = @(
+        @{ Name = 'HP';     Url = ''; Args = ''; Sha256 = '' }
+        @{ Name = 'Dell';   Url = ''; Args = ''; Sha256 = '' }
+        @{ Name = 'Lenovo'; Url = ''; Args = ''; Sha256 = '' }
+        @{ Name = 'ASUS';   Url = ''; Args = ''; Sha256 = '' }
+    )
+
+    # 4) Office  (folder: apps/office)
+    $officeApps = @(
+        @{ Name = 'Microsoft Office 2021'; Url = ''; Args = ''; Sha256 = '' }
+        @{ Name = 'Microsoft Office 2024'; Url = ''; Args = ''; Sha256 = '' }
+        @{ Name = 'Microsoft Office 365';  Url = ''; Args = ''; Sha256 = '' }
+        @{ Name = 'OnlyOffice';            Url = ''; Args = ''; Sha256 = '' }
     )
 
     # ----- Checks ---------------------------------------------------------
@@ -158,18 +182,22 @@
     # ----- Main menu ------------------------------------------------------
     while ($true) {
         Show-Header 'Tech Toolkit'
-        Write-Host ' 1) Run commands'
-        Write-Host ' 2) Download basic applications'
-        Write-Host ' 3) Download advanced applications'
+        Write-Host ' 1) Basic applications'
+        Write-Host ' 2) Advanced applications'
+        Write-Host ' 3) Driver support tools'
+        Write-Host ' 4) Office'
+        Write-Host ' 5) Run commands'
         Write-Host ''
         Write-Host ' Q) Quit' -ForegroundColor DarkGray
         Write-Host ''
         $choice = "$(Read-Host 'Choose')".Trim()
 
         switch -Regex ($choice) {
-            '^1$'    { Show-ComingSoon 'Run commands' }
-            '^2$'    { Show-AppMenu 'Basic applications' $basicApps }
-            '^3$'    { Show-ComingSoon 'Advanced applications' }
+            '^1$'    { Show-AppMenu 'Basic applications' $basicApps }
+            '^2$'    { Show-AppMenu 'Advanced applications' $advancedApps }
+            '^3$'    { Show-AppMenu 'Driver support tools' $driverApps }
+            '^4$'    { Show-AppMenu 'Office' $officeApps }
+            '^5$'    { Show-ComingSoon 'Run commands' }
             '^[Qq]$' { return }
             default  { Write-Host 'Invalid choice.' -ForegroundColor Red; Start-Sleep -Seconds 1 }
         }
