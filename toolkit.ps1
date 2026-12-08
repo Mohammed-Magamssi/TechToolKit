@@ -9,13 +9,26 @@
     #  Args   = silent-install switches (leave '' to show the normal installer)
     #  Sha256 = file fingerprint; if set, the file is checked before it runs
     #  An app with an empty Url shows as "not ready yet".
+    $repo = 'https://raw.githubusercontent.com/Mohammed-Magamssi/TechToolKit/main/basic%20programs'
     $basicApps = @(
-        @{ Name = 'Google Chrome'; Url = ''; Args = ''; Sha256 = '' }
-        @{ Name = 'AnyDesk';       Url = ''; Args = ''; Sha256 = '' }
-        @{ Name = 'VLC';           Url = ''; Args = ''; Sha256 = '' }
-        @{ Name = 'WinRAR';        Url = ''; Args = ''; Sha256 = '' }
-        @{ Name = 'Zoom';          Url = ''; Args = ''; Sha256 = '' }
-        @{ Name = 'PDF Reader';    Url = ''; Args = ''; Sha256 = '' }
+        @{ Name = 'Google Chrome'; Url = "$repo/ChromeSetup.exe"
+           Args = '/silent /install'
+           Sha256 = '2cfb75f4a67cb4e321dfb0e94bfa19b0b7208cfb9fed7dfd86604bc06c12ba7f' }
+        @{ Name = 'AnyDesk';       Url = "$repo/AnyDesk.exe"
+           Args = '--install "C:\Program Files (x86)\AnyDesk" --start-with-win --create-shortcuts --create-desktop-icon --silent'
+           Sha256 = 'd491cba96d705dc81d5fdf190d83c1b7409337e12c81a611339b5a0276b14528' }
+        @{ Name = 'VLC';           Url = "$repo/vlc-3.0.24-win64.exe"
+           Args = '/L=1033 /S'
+           Sha256 = 'd711e1e1fe52052748c39080c7dce63f6b7e4c315efedf1774a3f1957b782ff3' }
+        @{ Name = 'WinRAR';        Url = "$repo/winrar-x64-600.exe"
+           Args = '/S'
+           Sha256 = '702676c3e5471ffb649daf7306b89c8a87936aba3654e262789fc1d3b6653afd' }
+        @{ Name = 'Zoom';          Url = "$repo/ZoomInstaller.exe"
+           Args = '/silent'
+           Sha256 = '02a6d6c34b332fedbcd0efad99d36e7c5570932bfaff575f95443f38cbdb31d8' }
+        @{ Name = 'PDF Reader';    Url = "$repo/Reader_en_install.exe"
+           Args = ''   # Adobe's small online installer has no reliable silent mode
+           Sha256 = 'd5d81c218bccee321094b404826470e356680a27364f0d9e4d854bdc747e6577' }
     )
 
     # ----- Checks ---------------------------------------------------------
