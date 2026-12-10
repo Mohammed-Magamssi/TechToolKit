@@ -35,8 +35,12 @@
 
     # 2) Advanced applications  (folder: apps/advanced)
     $advancedApps = @(
-        @{ Name = 'WhatsApp';      Url = ''; Args = ''; Sha256 = '' }
-        @{ Name = 'SignAndVerify'; Url = ''; Args = ''; Sha256 = '' }
+        @{ Name = 'WhatsApp';      Url = "$repo/advanced/WhatsApp/WhatsAppInstaller.exe"
+           Args = ''   # Microsoft Store installer: opens its own window
+           Sha256 = '8913ad27d23b35c7bb49e5488e78023d3434edf994a11f60116a956223c50231' }
+        @{ Name = 'SignAndVerify'; Url = "$repo/advanced/SignAndVerify/SignVerifySetup.msi"
+           Args = '/qn /norestart'
+           Sha256 = 'bc2a069bc7b3907a78f9f13a2afa1b3dec6df2538dab82f0bce00c6efadd5520' }
     )
 
     # 3) Driver support tools  (folder: apps/drivers)
@@ -49,10 +53,19 @@
 
     # 4) Office  (folder: apps/office)
     $officeApps = @(
-        @{ Name = 'Microsoft Office 2021'; Url = ''; Args = ''; Sha256 = '' }
-        @{ Name = 'Microsoft Office 2024'; Url = ''; Args = ''; Sha256 = '' }
-        @{ Name = 'Microsoft Office 365';  Url = ''; Args = ''; Sha256 = '' }
-        @{ Name = 'OnlyOffice';            Url = ''; Args = ''; Sha256 = '' }
+        #  Office installers download Office from Microsoft and show their own progress window.
+        @{ Name = 'Microsoft Office 2021'; Url = "$repo/office/Office-2021/Office2021Setup.exe"
+           Args = ''
+           Sha256 = '5cec3ef451be08bdb72dc23b653a2bd7d4176a8027d93cf6b3b2cb19227402c4' }
+        @{ Name = 'Microsoft Office 2024'; Url = "$repo/office/Office-2024/Office2024Setup.exe"
+           Args = ''
+           Sha256 = '5c361cab52b9eb62b86e8f8db4dc64f7e97233ad6647eb39915432d5a986417e' }
+        @{ Name = 'Microsoft Office 365';  Url = "$repo/office/Office-365/OfficeSetup.exe"
+           Args = ''
+           Sha256 = 'c085ef668cdedfc37a70664e345506ebba0a87ccb8c1e866e39c533b9f6216a7' }
+        @{ Name = 'OnlyOffice';            Url = "$repo/office/OnlyOffice/ONLYOFFICEDesktopInstaller.exe"
+           Args = ''
+           Sha256 = 'd9e0d2295c976371a5b07be66c9b6814c7440a87d104fa7430583aa61fb2e59d' }
     )
 
     # ----- Checks ---------------------------------------------------------
