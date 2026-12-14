@@ -68,6 +68,83 @@
            Sha256 = 'd9e0d2295c976371a5b07be66c9b6814c7440a87d104fa7430583aa61fb2e59d' }
     )
 
+    # 5) Commands
+    #  Group   = section heading in the list
+    #  Name    = short title in the list
+    #  Shell   = 'ps' (PowerShell) or 'cmd' (classic Windows command)
+    #  Command = exactly what runs (and what is shown before running)
+    #  Desc    = up to 3 short lines
+    $commands = @(
+        # ---- RAM ----
+        @{ Group = 'RAM'; Name = 'Memory test (restart)'; Shell = 'cmd'
+           Command = 'mdsched.exe'
+           Desc = @('Opens the Windows Memory Diagnostic tool.',
+                    'It asks to restart now or on the next boot, then tests the RAM',
+                    'before Windows starts. Results show after logging in again.') }
+        @{ Group = 'RAM'; Name = 'RAM modules info'; Shell = 'ps'
+           Command = 'Get-CimInstance Win32_PhysicalMemory | Select-Object Manufacturer, Capacity, Speed, ConfiguredClockSpeed'
+           Desc = @('Lists every installed RAM stick: maker, size (in bytes) and speed.',
+                    'Useful before an upgrade or to check that all sticks are detected.') }
+        @{ Group = 'RAM'; Name = 'Top RAM users'; Shell = 'ps'
+           Command = 'Get-Process | Sort-Object WorkingSet -Descending | Select-Object -First 10 Name, WorkingSet'
+           Desc = @('Shows the 10 programs using the most RAM right now (in bytes).') }
+
+        # ---- Disk ----
+        @{ Group = 'Disk'; Name = 'Disk health (SMART)'; Shell = 'ps'
+           Command = 'Get-PhysicalDisk | Get-StorageReliabilityCounter'
+           Desc = @('Reads the disk health counters: temperature, read/write errors,',
+                    'wear level and power-on hours. Some disks report only part of it.') }
+        @{ Group = 'Disk'; Name = 'Disk model & status'; Shell = 'ps'
+           Command = 'Get-CimInstance Win32_DiskDrive | Select-Object Model, Status'
+           Desc = @('Shows each disk model and its general status.',
+                    '"OK" means Windows sees no problem with it.') }
+        @{ Group = 'Disk'; Name = 'Drive space'; Shell = 'ps'
+           Command = 'Get-Volume'
+           Desc = @('Shows the total size and free space of every drive.') }
+        @{ Group = 'Disk'; Name = 'Scan C: (PowerShell)'; Shell = 'ps'
+           Command = 'Repair-Volume -DriveLetter C -Scan'
+           Desc = @('Scans drive C: for file system errors. Scan only, nothing is fixed.',
+                    '"NoErrorsFound" means the drive is clean.') }
+        @{ Group = 'Disk'; Name = 'Check disk C: (chkdsk)'; Shell = 'cmd'
+           Command = 'chkdsk C: /scan'
+           Desc = @('Classic check of drive C: for file system errors, while Windows runs.',
+                    'Scan only, nothing is fixed. Can take a few minutes.') }
+
+        # ---- Windows ----
+        @{ Group = 'Windows'; Name = 'DISM quick check'; Shell = 'cmd'
+           Command = 'DISM /Online /Cleanup-Image /CheckHealth'
+           Desc = @('Quickly checks whether the Windows image was already marked as damaged.',
+                    'Takes seconds and changes nothing.') }
+        @{ Group = 'Windows'; Name = 'DISM deep scan'; Shell = 'cmd'
+           Command = 'DISM /Online /Cleanup-Image /ScanHealth'
+           Desc = @('Deep scan of the Windows image for damage. Changes nothing.',
+                    'Can take 5-15 minutes.') }
+        @{ Group = 'Windows'; Name = 'System file check (SFC)'; Shell = 'cmd'
+           Command = 'sfc /scannow'
+           Desc = @('Checks all protected Windows system files and REPAIRS damaged ones',
+                    'automatically from a local backup. Takes 5-15 minutes.') }
+        @{ Group = 'Windows'; Name = 'Recent system errors'; Shell = 'ps'
+           Command = "Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2; StartTime=(Get-Date).AddDays(-3)} | Select-Object -First 30 TimeCreated, Id, ProviderName, Message"
+           Desc = @('Shows up to 30 critical and error events from the last 3 days.',
+                    'Good starting point for crashes, freezes and sudden restarts.') }
+        @{ Group = 'Windows'; Name = 'Stopped auto services'; Shell = 'ps'
+           Command = "Get-Service | Where-Object { `$_.StartType -eq 'Automatic' -and `$_.Status -ne 'Running' }"
+           Desc = @('Lists services set to start automatically that are not running.',
+                    'A few stopped ones are normal; look for ones related to the problem.') }
+        @{ Group = 'Windows'; Name = 'Problem devices'; Shell = 'ps'
+           Command = 'Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 } | Select-Object Name, ConfigManagerErrorCode'
+           Desc = @('Lists devices with a problem (like a yellow mark in Device Manager),',
+                    'usually a missing or broken driver. Empty result = all good.') }
+        @{ Group = 'Windows'; Name = 'Defender status'; Shell = 'ps'
+           Command = 'Get-MpComputerStatus'
+           Desc = @('Shows whether Windows Defender is on, and when its virus',
+                    'definitions and last scans were done.') }
+        @{ Group = 'Windows'; Name = 'Defender quick scan'; Shell = 'ps'
+           Command = 'Start-MpScan -ScanType QuickScan'
+           Desc = @('Runs a Windows Defender quick virus scan. Takes a few minutes',
+                    'with no progress bar. Threats found show up in Windows Security.') }
+    )
+
     # ----- Checks ---------------------------------------------------------
     $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     if (-not $isAdmin) {
@@ -192,6 +269,85 @@
         }
     }
 
+    # Shows one command: the command itself, what it does, then Run / Back
+    function Show-CommandDetail($cmd) {
+        Show-Header $cmd.Name
+        Write-Host ' Command:' -ForegroundColor DarkGray
+        Write-Host "   $($cmd.Command)" -ForegroundColor Yellow
+        Write-Host ''
+        Write-Host ' What it does:' -ForegroundColor DarkGray
+        foreach ($line in $cmd.Desc) { Write-Host "   $line" }
+        Write-Host ''
+        Write-Host ' 1) Run          B) Back' -ForegroundColor DarkGray
+        Write-Host ''
+        while ($true) {
+            $choice = "$(Read-Host 'Choose')".Trim()
+            if ($choice -match '^[Bb]$') { return }
+            if ($choice -eq '1') { break }
+            Write-Host 'Invalid choice.' -ForegroundColor Red
+        }
+
+        Write-Host ''
+        Write-Host ">>> Running: $($cmd.Name)..." -ForegroundColor Cyan
+        Write-Host ''
+        try {
+            if ($cmd.Shell -eq 'cmd') {
+                # Runs straight in this window so its own progress/output shows correctly
+                $p = Start-Process cmd.exe -ArgumentList "/c $($cmd.Command)" -NoNewWindow -Wait -PassThru
+                $ok = ($p.ExitCode -eq 0)
+            } else {
+                & ([scriptblock]::Create($cmd.Command)) | Out-Host
+                $ok = $true
+            }
+            Write-Host ''
+            if ($ok) { Write-Host 'Done.' -ForegroundColor Green }
+            else     { Write-Host "Finished with code $($p.ExitCode)." -ForegroundColor Yellow }
+        }
+        catch {
+            Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red
+        }
+        Wait-Enter
+    }
+
+    # Numbered list of commands grouped under headings; pick one number, B = back
+    function Show-CommandMenu($title, $list) {
+        while ($true) {
+            Show-Header $title
+            $group = $null
+            for ($i = 0; $i -lt $list.Count; $i++) {
+                if ($list[$i].Group -ne $group) {
+                    $group = $list[$i].Group
+                    if ($i -gt 0) { Write-Host '' }
+                    Write-Host " [$group]" -ForegroundColor Cyan
+                    $col = 0
+                }
+                $item = '{0,3}) {1}' -f ($i + 1), $list[$i].Name
+                if ($col -eq 0) {
+                    $row = $item.PadRight(34)
+                    $col = 1
+                    $last = ($i + 1 -ge $list.Count) -or ($list[$i + 1].Group -ne $group)
+                    if ($last) { Write-Host $row }
+                } else {
+                    Write-Host ($row + $item)
+                    $col = 0
+                }
+            }
+            Write-Host ''
+            Write-Host ' B) Back' -ForegroundColor DarkGray
+            Write-Host ''
+            $choice = "$(Read-Host 'Choose a number')".Trim()
+
+            if ($choice -match '^[Bb]$') { return }
+            $n = 0
+            if ([int]::TryParse($choice, [ref]$n) -and $n -ge 1 -and $n -le $list.Count) {
+                Show-CommandDetail $list[$n - 1]
+            } else {
+                Write-Host 'Invalid choice.' -ForegroundColor Red
+                Start-Sleep -Seconds 1
+            }
+        }
+    }
+
     # ----- Main menu ------------------------------------------------------
     while ($true) {
         Show-Header 'Tech Toolkit'
@@ -210,7 +366,7 @@
             '^2$'    { Show-AppMenu 'Advanced applications' $advancedApps }
             '^3$'    { Show-AppMenu 'Driver support tools' $driverApps }
             '^4$'    { Show-AppMenu 'Office' $officeApps }
-            '^5$'    { Show-ComingSoon 'Run commands' }
+            '^5$'    { Show-CommandMenu 'Run commands' $commands }
             '^[Qq]$' { return }
             default  { Write-Host 'Invalid choice.' -ForegroundColor Red; Start-Sleep -Seconds 1 }
         }
