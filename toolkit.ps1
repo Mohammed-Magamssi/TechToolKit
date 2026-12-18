@@ -10,6 +10,7 @@
     #  Sha256 = file fingerprint; if set, the file is checked before it runs
     #  An app with an empty Url shows as "not ready yet".
     $repo = 'https://raw.githubusercontent.com/Mohammed-Magamssi/TechToolKit/main/apps'
+    $issuesUrl = 'https://github.com/Mohammed-Magamssi/TechToolKit/issues/new'
 
     # 1) Basic applications  (folder: apps/basic)
     $basicApps = @(
@@ -153,6 +154,10 @@
     }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
+    # What happened in this run (installs, commands, errors). Added to bug reports.
+    $activity = New-Object System.Collections.Generic.List[string]
+    function Add-Activity($text) { $activity.Add(('{0:HH:mm}  {1}' -f (Get-Date), $text)) }
+
     # ----- Helpers --------------------------------------------------------
     function Show-Header($title) {
         Clear-Host
@@ -214,6 +219,7 @@
         }
         catch {
             Write-Host "FAILED: $($app.Name) - $($_.Exception.Message)" -ForegroundColor Red
+            Add-Activity "Error in $($app.Name): $($_.Exception.Message)"
             return 'FAILED'
         }
         finally {
@@ -259,7 +265,9 @@
             }
 
             $results = foreach ($app in $selected) {
-                [pscustomobject]@{ Program = $app.Name; Result = (Install-FromUrl $app) }
+                $result = Install-FromUrl $app
+                Add-Activity "Install $($app.Name): $result"
+                [pscustomobject]@{ Program = $app.Name; Result = $result }
             }
 
             Write-Host ''
@@ -300,11 +308,12 @@
                 $ok = $true
             }
             Write-Host ''
-            if ($ok) { Write-Host 'Done.' -ForegroundColor Green }
-            else     { Write-Host "Finished with code $($p.ExitCode)." -ForegroundColor Yellow }
+            if ($ok) { Write-Host 'Done.' -ForegroundColor Green; Add-Activity "Command $($cmd.Name): Done" }
+            else     { Write-Host "Finished with code $($p.ExitCode)." -ForegroundColor Yellow; Add-Activity "Command $($cmd.Name): code $($p.ExitCode)" }
         }
         catch {
             Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red
+            Add-Activity "Command $($cmd.Name): Error: $($_.Exception.Message)"
         }
         Wait-Enter
     }
@@ -348,6 +357,76 @@
         }
     }
 
+    # Report bug: you describe the problem, the toolkit adds system info and what
+    # happened in this run, saves a copy on this PC and opens a ready GitHub issue.
+    function Show-ReportBug {
+        Show-Header 'Report bug'
+        Write-Host ' Describe the problem: what you did, what you expected, what happened.'
+        Write-Host ' Any language is fine. Press Enter on an empty line to finish.'
+        Write-Host ' (Empty right away = back)' -ForegroundColor DarkGray
+        Write-Host ''
+        $lines = @()
+        while ($true) {
+            $line = Read-Host '>'
+            if (-not $line) { break }
+            $lines += $line
+        }
+        if ($lines.Count -eq 0) { return }
+        $text = $lines -join "`n"
+
+        # System info (no user name or computer name)
+        $info = @()
+        try {
+            $os = Get-CimInstance Win32_OperatingSystem
+            $pc = Get-CimInstance Win32_ComputerSystem
+            $info += "Windows: $($os.Caption) $($os.Version) ($($os.OSArchitecture))"
+            $info += "PC: $($pc.Manufacturer) $($pc.Model)"
+        } catch { $info += 'Windows: (could not read)' }
+        $info += "PowerShell: $($PSVersionTable.PSVersion)"
+        $info += 'Time: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm')
+
+        $recent = @($activity | Select-Object -Last 20)
+        if ($recent.Count -eq 0) { $recent = @('(nothing yet)') }
+
+        $body = "## Problem`n$text`n`n## System`n" + ($info -join "`n") +
+                "`n`n## What happened in this run`n" + '```' + "`n" + ($recent -join "`n") + "`n" + '```'
+
+        # 1) Local copy, so nothing is lost even without internet or GitHub
+        $saved = $null
+        try {
+            $dir = Join-Path $env:ProgramData 'TechToolkit\BugReports'
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            $saved = Join-Path $dir ('bug-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.txt')
+            Set-Content -Path $saved -Value $body -Encoding UTF8
+        } catch { $saved = $null }
+
+        # 2) Clipboard, in case the page needs the text pasted
+        try { Set-Clipboard -Value $body } catch { }
+
+        # 3) Open a ready GitHub issue in the browser
+        $title = 'Bug: ' + ($lines[0] -replace '\s+', ' ')
+        if ($title.Length -gt 70) { $title = $title.Substring(0, 67) + '...' }
+        $urlBody = $body
+        if ($urlBody.Length -gt 3000) {
+            $urlBody = $urlBody.Substring(0, 3000) + "`n`n(Cut here: paste the full text from the clipboard.)"
+        }
+        $url = $issuesUrl + '?labels=bug&title=' + [uri]::EscapeDataString($title) +
+               '&body=' + [uri]::EscapeDataString($urlBody)
+
+        Write-Host ''
+        try {
+            Start-Process $url
+            Write-Host ' The bug page opened in the browser.' -ForegroundColor Green
+            Write-Host ' Check the text, then press "Create" on GitHub to send it.'
+        } catch {
+            Write-Host ' Could not open the browser.' -ForegroundColor Yellow
+            Write-Host " Open $issuesUrl and paste the text (it is in the clipboard)."
+        }
+        if ($saved) { Write-Host " A copy was saved here: $saved" -ForegroundColor DarkGray }
+        Add-Activity 'Bug report written'
+        Wait-Enter
+    }
+
     # ----- Main menu ------------------------------------------------------
     while ($true) {
         Show-Header 'Tech Toolkit'
@@ -356,6 +435,7 @@
         Write-Host ' 3) Driver support tools'
         Write-Host ' 4) Office'
         Write-Host ' 5) Run commands'
+        Write-Host ' 6) Report bug'
         Write-Host ''
         Write-Host ' Q) Quit' -ForegroundColor DarkGray
         Write-Host ''
@@ -367,6 +447,7 @@
             '^3$'    { Show-AppMenu 'Driver support tools' $driverApps }
             '^4$'    { Show-AppMenu 'Office' $officeApps }
             '^5$'    { Show-CommandMenu 'Run commands' $commands }
+            '^6$'    { Show-ReportBug }
             '^[Qq]$' { return }
             default  { Write-Host 'Invalid choice.' -ForegroundColor Red; Start-Sleep -Seconds 1 }
         }
