@@ -10,7 +10,16 @@
     #  Sha256 = file fingerprint; if set, the file is checked before it runs
     #  An app with an empty Url shows as "not ready yet".
     $repo = 'https://raw.githubusercontent.com/Mohammed-Magamssi/TechToolKit/main/apps'
-    $issuesUrl = 'https://github.com/Mohammed-Magamssi/TechToolKit/issues/new'
+
+    # Bug reports go to a Google Form (answers collect in your Google Sheet).
+    #  FormUrl = the form's .../formResponse link; the Field* values are its entry.NNN ids.
+    #  While FormUrl is empty, reports are only saved on the PC and copied to the clipboard.
+    $bugForm = @{
+        FormUrl        = ''
+        FieldProblem   = ''
+        FieldSystem    = ''
+        FieldActivity  = ''
+    }
 
     # 1) Basic applications  (folder: apps/basic)
     $basicApps = @(
@@ -358,7 +367,7 @@
     }
 
     # Report bug: you describe the problem, the toolkit adds system info and what
-    # happened in this run, saves a copy on this PC and opens a ready GitHub issue.
+    # happened in this run, and sends it to the Google Form (copy kept on the PC if it cannot send).
     function Show-ReportBug {
         Show-Header 'Report bug'
         Write-Host ' Describe the problem: what you did, what you expected, what happened.'
@@ -400,27 +409,38 @@
             Set-Content -Path $saved -Value $body -Encoding UTF8
         } catch { $saved = $null }
 
-        # 2) Clipboard, in case the page needs the text pasted
+        # 2) Clipboard, as a backup if sending fails
         try { Set-Clipboard -Value $body } catch { }
 
-        # 3) Open a ready GitHub issue in the browser
-        $title = 'Bug: ' + ($lines[0] -replace '\s+', ' ')
-        if ($title.Length -gt 70) { $title = $title.Substring(0, 67) + '...' }
-        $urlBody = $body
-        if ($urlBody.Length -gt 3000) {
-            $urlBody = $urlBody.Substring(0, 3000) + "`n`n(Cut here: paste the full text from the clipboard.)"
-        }
-        $url = $issuesUrl + '?labels=bug&title=' + [uri]::EscapeDataString($title) +
-               '&body=' + [uri]::EscapeDataString($urlBody)
-
+        # 3) Send to the Google Form (no sign-in needed)
         Write-Host ''
-        try {
-            Start-Process $url
-            Write-Host ' The bug page opened in the browser.' -ForegroundColor Green
-            Write-Host ' Check the text, then press "Create" on GitHub to send it.'
-        } catch {
-            Write-Host ' Could not open the browser.' -ForegroundColor Yellow
-            Write-Host " Open $issuesUrl and paste the text (it is in the clipboard)."
+        $sent = $false
+        if ($bugForm.FormUrl) {
+            $fields = [ordered]@{
+                $bugForm.FieldProblem  = $text
+                $bugForm.FieldSystem   = ($info -join "`n")
+                $bugForm.FieldActivity = ($recent -join "`n")
+            }
+            $pairs = foreach ($k in $fields.Keys) {
+                [uri]::EscapeDataString($k) + '=' + [uri]::EscapeDataString([string]$fields[$k])
+            }
+            try {
+                Write-Host ' Sending...' -ForegroundColor Cyan
+                Invoke-WebRequest -Uri $bugForm.FormUrl -Method Post -Body ($pairs -join '&') `
+                    -ContentType 'application/x-www-form-urlencoded; charset=utf-8' -UseBasicParsing | Out-Null
+                $sent = $true
+            } catch { }
+        }
+
+        if ($sent) {
+            Write-Host ' Sent. Thank you!' -ForegroundColor Green
+            # Already delivered, so do not leave a copy on this PC
+            if ($saved) { Remove-Item $saved -Force -ErrorAction SilentlyContinue; $saved = $null }
+        } elseif ($bugForm.FormUrl) {
+            Write-Host ' Could not send (no internet?). The report is in the clipboard,' -ForegroundColor Yellow
+            Write-Host ' you can paste it somewhere and send it later.' -ForegroundColor Yellow
+        } else {
+            Write-Host ' Sending is not set up yet. The report is in the clipboard.' -ForegroundColor Yellow
         }
         if ($saved) { Write-Host " A copy was saved here: $saved" -ForegroundColor DarkGray }
         Add-Activity 'Bug report written'
